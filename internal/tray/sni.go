@@ -32,6 +32,7 @@ type statusNotifierItem struct {
 	title   string
 	icon    string
 	tooltip string
+	pix     argbIcon
 }
 
 func newStatusNotifierItem(t *Tray) *statusNotifierItem {
@@ -48,9 +49,9 @@ func (s *statusNotifierItem) run(ctx context.Context) error {
 	s.conn = conn
 	s.mu.Unlock()
 
-	title, icon, tooltip := s.tray.titleAndTooltip()
+	title, icon, tooltip, pix := s.tray.titleAndTooltip()
 	s.mu.Lock()
-	s.title, s.icon, s.tooltip = title, icon, tooltip
+	s.title, s.icon, s.tooltip, s.pix = title, icon, tooltip, pix
 	s.mu.Unlock()
 
 	menu := newDBusMenu(s)
@@ -77,6 +78,7 @@ func (s *statusNotifierItem) run(ctx context.Context) error {
 					{Name: "Title", Type: "s", Access: "read"},
 					{Name: "Status", Type: "s", Access: "read"},
 					{Name: "IconName", Type: "s", Access: "read"},
+					{Name: "IconPixmap", Type: "a(iiay)", Access: "read"},
 					{Name: "ItemIsMenu", Type: "b", Access: "read"},
 					{Name: "Menu", Type: "o", Access: "read"},
 					{Name: "ToolTip", Type: "(sa(iiay)ss)", Access: "read"},
@@ -165,6 +167,7 @@ func (s *statusNotifierItem) run(ctx context.Context) error {
 			"Title":      {Value: s.title, Writable: false, Emit: prop.EmitTrue},
 			"Status":     {Value: "Active", Writable: false, Emit: prop.EmitTrue},
 			"IconName":   {Value: s.icon, Writable: false, Emit: prop.EmitTrue},
+			"IconPixmap": {Value: s.iconPixmaps(), Writable: false, Emit: prop.EmitTrue},
 			"ItemIsMenu": {Value: true, Writable: false, Emit: prop.EmitTrue},
 			"Menu":       {Value: menuPath, Writable: false, Emit: prop.EmitTrue},
 			"ToolTip":    {Value: s.tooltipValue(s.tooltip), Writable: false, Emit: prop.EmitTrue},
@@ -254,14 +257,25 @@ func (s *statusNotifierItem) updateLoop(ctx context.Context) {
 	}
 }
 
-func (s *statusNotifierItem) refresh() {
-	title, icon, tooltip := s.tray.titleAndTooltip()
+func (s *statusNotifierItem) iconPixmaps() []sniPixmap {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.title, s.icon, s.tooltip = title, icon, tooltip
+	p := s.pix
+	s.mu.Unlock()
+	if len(p.Pixels) == 0 {
+		p = makeRobotIcon(0, false)
+	}
+	return []sniPixmap{{Width: p.Width, Height: p.Height, Data: p.Pixels}}
+}
+
+func (s *statusNotifierItem) refresh() {
+	title, icon, tooltip, pix := s.tray.titleAndTooltip()
+	s.mu.Lock()
+	s.title, s.icon, s.tooltip, s.pix = title, icon, tooltip, pix
+	s.mu.Unlock()
 	if s.props != nil {
 		_ = s.props.Set(sniInterface, "Title", dbus.MakeVariant(title))
 		_ = s.props.Set(sniInterface, "IconName", dbus.MakeVariant(icon))
+		_ = s.props.Set(sniInterface, "IconPixmap", dbus.MakeVariant(s.iconPixmaps()))
 		_ = s.props.Set(sniInterface, "ToolTip", dbus.MakeVariant(s.tooltipValue(tooltip)))
 	}
 	if s.conn != nil {

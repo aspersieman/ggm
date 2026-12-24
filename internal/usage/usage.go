@@ -259,10 +259,10 @@ func Build(username string, year, month int, ai *github.AICreditUsageReport, sum
 
 	// Helpful notes when limits are unknown.
 	if !r.IncludedCredits.HasLimit {
-		r.IncludedCredits.Notes = append(r.IncludedCredits.Notes, "Included allowance total not exposed by API. Set GGM_INCLUDED_LIMIT (AI credits) to show a progress bar.")
+		r.IncludedCredits.Notes = append(r.IncludedCredits.Notes, "Included allowance total not exposed by GitHub billing usage APIs. Set once with --included-limit or GGM_INCLUDED_LIMIT (saved to ~/.config/ggm/config).")
 	}
 	if !r.AdditionalUsage.HasLimit {
-		r.AdditionalUsage.Notes = append(r.AdditionalUsage.Notes, "Additional budget cap not exposed by API. Set GGM_BUDGET_LIMIT (USD) to show a progress bar.")
+		r.AdditionalUsage.Notes = append(r.AdditionalUsage.Notes, "Additional budget cap not exposed by GitHub billing usage APIs. Set once with --budget-limit or GGM_BUDGET_LIMIT (saved to ~/.config/ggm/config).")
 	}
 	if opts.PlanName == "" {
 		r.IncludedCredits.Notes = append(r.IncludedCredits.Notes, "Set GGM_PLAN_NAME (e.g. \"Copilot Pro Plus\") to label the plan.")

@@ -100,23 +100,25 @@ func (t *Tray) snapshot() *usage.Report {
 	return &cp
 }
 
-func (t *Tray) titleAndTooltip() (string, string, string) {
+func (t *Tray) titleAndTooltip() (string, string, string, argbIcon) {
 	r := t.snapshot()
 	title := "ggm"
-	iconName := "applications-internet"
+	iconName := "" // prefer pixmap icon
+	pct := 0.0
+	known := false
 	if r.IncludedCredits.HasLimit && r.IncludedCredits.IncludedUnits > 0 {
-		pct := r.IncludedCredits.PercentUsed()
+		pct = r.IncludedCredits.PercentUsed()
+		known = true
 		title = fmt.Sprintf("Copilot %.0f%%", pct)
-		iconName = iconForPercent(pct)
 	} else if r.IncludedCredits.UsedUnits > 0 || r.AdditionalUsage.NetAmount > 0 {
-		title = fmt.Sprintf("AI %.0f/$%.0f", r.IncludedCredits.UsedUnits, r.AdditionalUsage.NetAmount)
-		iconName = "applications-internet"
+		// Unknown total; show used credits as text, keep icon neutral.
+		title = fmt.Sprintf("AI %.0f", r.IncludedCredits.UsedUnits)
 	} else if len(r.Warnings) > 0 {
 		title = "Copilot ?"
 		iconName = "dialog-warning"
 	}
 	tooltip := buildTooltip(r)
-	return title, iconName, tooltip
+	return title, iconName, tooltip, makeRobotIcon(pct, known)
 }
 
 func buildTooltip(r *usage.Report) string {

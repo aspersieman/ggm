@@ -177,11 +177,17 @@ func (m *dbusMenu) layoutFor(id int32) dbusMenuLayout {
 }
 
 func (m *dbusMenu) childIDs() []int32 {
-	// dynamic: header + included + additional + net + maybe warning + separator + refresh + open + quit
-	ids := []int32{1, 2, 3, 4}
+	ids := []int32{1, 2, 3, 4, 5, 6}
 	r := m.sni.tray.snapshot()
+	maxModels := 5
+	if len(r.Models) < maxModels {
+		maxModels = len(r.Models)
+	}
+	for i := 0; i < maxModels; i++ {
+		ids = append(ids, int32(20+i))
+	}
 	if len(r.Warnings) > 0 {
-		ids = append(ids, 5)
+		ids = append(ids, 7)
 	}
 	ids = append(ids, 9, 10, 11, 12)
 	return ids
@@ -194,13 +200,14 @@ func (m *dbusMenu) propertiesFor(id int32) map[string]dbus.Variant {
 	case 0:
 		props["children-display"] = dbus.MakeVariant("submenu")
 	case 1:
-		props["label"] = dbus.MakeVariant(fmt.Sprintf("Copilot usage — %s (%04d-%02d)", r.Username, r.PeriodYear, r.PeriodMonth))
+		label := fmt.Sprintf("Copilot usage — %s (%04d-%02d)", r.Username, r.PeriodYear, r.PeriodMonth)
+		props["label"] = dbus.MakeVariant(label)
 		props["enabled"] = dbus.MakeVariant(false)
 	case 2:
 		if r.IncludedCredits.HasLimit && r.IncludedCredits.IncludedUnits > 0 {
 			props["label"] = dbus.MakeVariant(fmt.Sprintf("Included: %.0f / %.0f AI credits (%.1f%%)", r.IncludedCredits.UsedUnits, r.IncludedCredits.IncludedUnits, r.IncludedCredits.PercentUsed()))
 		} else {
-			props["label"] = dbus.MakeVariant(fmt.Sprintf("Included used: %.0f AI credits", r.IncludedCredits.UsedUnits))
+			props["label"] = dbus.MakeVariant(fmt.Sprintf("Included: %.0f AI credits used", r.IncludedCredits.UsedUnits))
 		}
 		props["enabled"] = dbus.MakeVariant(false)
 	case 3:
@@ -208,16 +215,21 @@ func (m *dbusMenu) propertiesFor(id int32) map[string]dbus.Variant {
 			pct := (r.AdditionalUsage.NetAmount / r.AdditionalUsage.IncludedUnits) * 100
 			props["label"] = dbus.MakeVariant(fmt.Sprintf("Additional: $%.2f / $%.2f (%.1f%%)", r.AdditionalUsage.NetAmount, r.AdditionalUsage.IncludedUnits, pct))
 		} else {
-			props["label"] = dbus.MakeVariant(fmt.Sprintf("Additional usage: $%.2f", r.AdditionalUsage.NetAmount))
+			props["label"] = dbus.MakeVariant(fmt.Sprintf("Additional: $%.2f", r.AdditionalUsage.NetAmount))
 		}
 		props["enabled"] = dbus.MakeVariant(false)
 	case 4:
-		props["label"] = dbus.MakeVariant(fmt.Sprintf("Updated: %s", r.GeneratedAt.Format("15:04:05")))
+		props["label"] = dbus.MakeVariant(fmt.Sprintf("Net/addl credits: %.0f   Updated %s", r.AdditionalUsage.AdditionalUsed, r.GeneratedAt.Format("15:04")))
 		props["enabled"] = dbus.MakeVariant(false)
 	case 5:
+		props["type"] = dbus.MakeVariant("separator")
+	case 6:
+		props["label"] = dbus.MakeVariant("Top models (incl / addl / $addl)")
+		props["enabled"] = dbus.MakeVariant(false)
+	case 7:
 		w := r.Warnings[0]
-		if len(w) > 80 {
-			w = w[:79] + "…"
+		if len(w) > 90 {
+			w = w[:89] + "…"
 		}
 		props["label"] = dbus.MakeVariant("Warning: " + w)
 		props["enabled"] = dbus.MakeVariant(false)
@@ -233,11 +245,27 @@ func (m *dbusMenu) propertiesFor(id int32) map[string]dbus.Variant {
 		props["label"] = dbus.MakeVariant("Quit")
 		props["enabled"] = dbus.MakeVariant(true)
 	default:
+		// model rows 20+
+		if id >= 20 {
+			idx := int(id - 20)
+			if idx >= 0 && idx < len(r.Models) {
+				mm := r.Models[idx]
+				name := mm.Model
+				if len(name) > 28 {
+					name = name[:27] + "…"
+				}
+				props["label"] = dbus.MakeVariant(fmt.Sprintf("%-28s %7.0f %7.0f %8s", name, mm.IncludedCredits, mm.AdditionalCredits, formatMoney(mm.AdditionalUsageUSD)))
+				props["enabled"] = dbus.MakeVariant(false)
+				return props
+			}
+		}
 		props["label"] = dbus.MakeVariant("")
 		props["enabled"] = dbus.MakeVariant(false)
 	}
 	return props
 }
+
+func formatMoney(v float64) string { return fmt.Sprintf("$%.2f", v) }
 
 func contextBackground() context.Context {
 	ctx, _ := context.WithTimeout(context.Background(), 30*time.Second)

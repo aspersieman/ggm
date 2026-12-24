@@ -59,7 +59,8 @@ func run(args []string) int {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	// Apply env defaults if flags not set.
+	// Apply env/config defaults if flags not set.
+	fileCfg := config.LoadFile()
 	if cfg.Token == "" {
 		cfg.Token = strings.TrimSpace(os.Getenv("GGM_TOKEN"))
 	}
@@ -69,18 +70,30 @@ func run(args []string) int {
 	if cfg.Username == "" {
 		cfg.Username = strings.TrimSpace(os.Getenv("GGM_USER"))
 	}
+	if cfg.Username == "" {
+		cfg.Username = fileCfg.Username
+	}
 	if cfg.PlanName == "" {
 		cfg.PlanName = strings.TrimSpace(os.Getenv("GGM_PLAN_NAME"))
+	}
+	if cfg.PlanName == "" {
+		cfg.PlanName = fileCfg.PlanName
 	}
 	if cfg.IncludedLimit == 0 {
 		if v := strings.TrimSpace(os.Getenv("GGM_INCLUDED_LIMIT")); v != "" {
 			fmt.Sscanf(v, "%f", &cfg.IncludedLimit)
 		}
 	}
+	if cfg.IncludedLimit == 0 {
+		cfg.IncludedLimit = fileCfg.IncludedLimit
+	}
 	if cfg.AdditionalLimit == 0 {
 		if v := strings.TrimSpace(os.Getenv("GGM_BUDGET_LIMIT")); v != "" {
 			fmt.Sscanf(v, "%f", &cfg.AdditionalLimit)
 		}
+	}
+	if cfg.AdditionalLimit == 0 {
+		cfg.AdditionalLimit = fileCfg.AdditionalLimit
 	}
 
 	// Validate month/year.

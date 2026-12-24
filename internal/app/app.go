@@ -86,11 +86,42 @@ func fetchReport(ctx context.Context, client *github.Client, username string, cf
 		return nil, fmt.Errorf("could not fetch GitHub billing usage data for user %q.%s\n\nHints:\n- ggm uses `gh api` when available. Make sure `gh` is installed and authenticated (`gh auth status`).\n- Verify manually: gh api '/users/%s/settings/billing/ai_credit/usage?year=%d&month=%d'\n- If you pass a token, it must have permission to read your account billing/plan usage.\n- If usage is billed under an org/enterprise, personal endpoints may not apply.", username, detail, username, cfg.Year, cfg.Month)
 	}
 
+	// Auto-detect plan/included limit when not configured.
+	planName := cfg.PlanName
+	includedLimit := cfg.IncludedLimit
+	var planWarn string
+	if planName == "" || includedLimit == 0 {
+		if p, err := github.DetectPlan(ctx); err == nil && p != nil {
+			if planName == "" {
+				planName = github.PlanDisplayName(p.Plan)
+			}
+			if includedLimit == 0 && p.IncludedLimit > 0 {
+				includedLimit = p.IncludedLimit
+			}
+		} else if err != nil {
+			planWarn = fmt.Sprintf("plan auto-detect unavailable: %v", err)
+		}
+	}
+
 	opts := usage.BuildOptions{
-		PlanName:         cfg.PlanName,
-		IncludedLimit:    cfg.IncludedLimit,
+		PlanName:         planName,
+		IncludedLimit:    includedLimit,
 		AdditionalBudget: cfg.AdditionalLimit,
 	}
 	report := usage.Build(username, cfg.Year, cfg.Month, ai, summary, premium, opts, aiErr, summaryErr, premiumErr)
+	if planWarn != "" && includedLimit == 0 {
+		report.Warnings = append(report.Warnings, planWarn)
+	}
+
+	// Persist detected/configured values for next runs.
+	saveCfg := config.FileConfig{
+		PlanName:        planName,
+		IncludedLimit:   includedLimit,
+		AdditionalLimit: cfg.AdditionalLimit,
+		Username:        cfg.Username,
+	}
+	if saveCfg.PlanName != "" || saveCfg.IncludedLimit > 0 || saveCfg.AdditionalLimit > 0 || saveCfg.Username != "" {
+		_ = config.SaveFile(saveCfg)
+	}
 	return report, nil
 }
