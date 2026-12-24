@@ -1,0 +1,15 @@
+[Unit]
+Description=GGM - GitHub Copilot usage tray monitor
+After=graphical-session.target network-online.target
+Wants=network-online.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/env sh -lc 'exec %h/.local/bin/ggm --tray ${GGM_ARGS:-}'
+Restart=on-failure
+RestartSec=10
+EnvironmentFile=-%h/.config/ggm/env
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=GGM
+Comment=GitHub Copilot usage tray monitor
+Exec=%h/.local/bin/ggm --tray
+Terminal=false
+X-GNOME-Autostart-enabled=true
+Categories=Utility;
